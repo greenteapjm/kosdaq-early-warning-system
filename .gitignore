@@ -218,3 +218,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# DART EWS Project
+
+# 원본 데이터 제외
+data/raw/*
+
+# 전처리 데이터 제외
+data/processed/*
+
+# 폴더 구조 유지
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# macOS 임시 파일
+.DS_Store
