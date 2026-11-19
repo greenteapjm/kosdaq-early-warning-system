@@ -1,0 +1,15 @@
+# DART API 키 — 절대 올리지 않는다
+.env
+
+# DART 응답 캐시 (다시 받을 수 있고 용량이 큼). KIND 목록 스냅숏(data/raw/kind)은 올린다
+data/cache/
+data/processed/
+data/*.db
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+
+# 엑셀이 열려 있을 때 생기는 임시 파일
+~$*
