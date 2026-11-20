@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEWS 팀 모형</title>
+<meta name="description" content="코스닥 관리종목 조기경보 팀 모형: 기업별 예측확률, 테스트 성능, 변수 선택과 분석 절차">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<header class="top">
+  <div class="top-l">
+    <span class="brand">CEWS</span>
+    <span class="vdiv" aria-hidden="true"></span>
+    <span class="brand-sub">코스닥 관리종목 조기경보 · 팀 모형</span>
+  </div>
+  <div class="top-r">
+    <span class="status hide-s"><span class="muted">마지막 빌드</span> <b id="stBuilt"></b></span>
+    <button type="button" class="icon-btn theme-btn"></button>
+    <button type="button" class="burger" id="burger" aria-controls="side" aria-expanded="false" aria-label="메뉴 열기"><span></span></button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="side" id="side" aria-label="화면과 설정">
+    <div class="side-sec">
+      <p class="side-h">화면</p>
+      <nav class="nav" role="tablist" aria-label="화면 선택" aria-orientation="vertical">
+        <button role="tab" id="t-forecast" data-tab="forecast" aria-controls="tab-forecast" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg>2027년 관리종목 예측</button>
+        <button role="tab" id="t-risk" data-tab="risk" aria-controls="tab-risk" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>백테스트</button>
+        <button role="tab" id="t-perf" data-tab="perf" aria-controls="tab-perf" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M4 15l4-6 4 2 4-5 4 4"/></svg>모형 성능</button>
+        <button role="tab" id="t-method" data-tab="method" aria-controls="tab-method" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/></svg>변수·방법</button>
+      </nav>
+    </div>
+
+    <!-- 기업별 위험: 모형 정보 -->
+    <div class="side-ctx" data-for="risk" hidden>
+      <div class="side-sec">
+        <p class="side-h">모형</p>
+        <div class="radios" id="rModelRadios" role="radiogroup" aria-label="모형 선택"></div>
+      </div>
+      <div class="side-sec">
+        <p class="side-h">모형 정보</p>
+        <dl class="info" id="modelInfo"></dl>
+      </div>
+    </div>
+
+    <!-- 2027년 관리종목 예측: 모형 선택 (바꾸면 오른쪽 분포·기업 목록이 그 모형으로 바뀐다) · 예측 정보 -->
+    <div class="side-ctx" data-for="forecast">
+      <div class="side-sec">
+        <p class="side-h">모형</p>
+        <div class="radios" id="fModelRadios" role="radiogroup" aria-label="모형 선택"></div>
+      </div>
+      <div class="side-sec">
+        <p class="side-h">예측 정보</p>
+        <dl class="info" id="fcInfo"></dl>
+      </div>
+    </div>
+
+    <!-- 모형 성능: 입력 패널 (바꾸면 오른쪽 그래프가 다시 그려진다) -->
+    <div class="side-ctx" data-for="perf" hidden>
+      <div class="side-sec">
+        <p class="side-h">모형</p>
+        <div class="radios" id="modelRadios" role="radiogroup" aria-label="모형 선택"></div>
+      </div>
+      <div class="side-sec">
+        <p class="side-h">분류 기준</p>
+        <label class="fld-l" for="thrIn">임계값 (예측확률 이상이면 경보)</label>
+        <div class="stepper">
+          <button type="button" id="thrMinus" aria-label="임계값 0.05 내리기">−</button>
+          <input id="thrIn" type="text" inputmode="decimal" value="0.50" aria-label="임계값">
+          <button type="button" id="thrPlus" aria-label="임계값 0.05 올리기">+</button>
+        </div>
+        <p class="side-note" id="thrNote"></p>
+      </div>
+      <div class="side-sec">
+        <p class="side-h">데이터</p>
+        <label class="fld-l" for="verSel">패널 버전</label>
+        <div class="select-wrap"><select id="verSel" class="select"></select></div>
+        <dl class="info" id="verInfo"></dl>
+        <button type="button" class="btn-outline" id="perfReset">처음 설정으로</button>
+      </div>
+      <div class="side-sec">
+        <p class="side-h">빌드 기록</p>
+        <ul class="reports" id="verList"></ul>
+      </div>
+    </div>
+
+    <!-- 변수·방법: 바로가기 -->
+    <div class="side-ctx" data-for="method" hidden>
+      <div class="side-sec">
+        <p class="side-h">이 화면의 내용</p>
+        <ul class="toc" id="toc"></ul>
+      </div>
+    </div>
+
+    <div class="side-sec">
+      <p class="side-h">자료</p>
+      <ul class="res" id="resList"></ul>
+    </div>
+    <p class="side-foot" id="foot"></p>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main" id="main">
+    <div class="page-head">
+      <h1 id="pageTitle">CEWS 팀 모형</h1>
+      <p id="pageSub">데이터를 불러오는 중입니다</p>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+
+    <!-- ============================== 기업별 위험 -->
+    <section id="tab-risk" class="tab" role="tabpanel" aria-labelledby="t-risk" hidden>
+      <div class="kpis" id="kpis"></div>
+
+      <div class="grid">
+        <section class="card span-7">
+          <header class="card-h"><h2>예측확률 분포</h2><span class="card-m">점을 누르면 아래 상세가 바뀝니다</span></header>
+          <div class="legend" id="stripLegend"></div>
+          <div id="strip" class="chart"></div>
+        </section>
+        <section class="card span-5 watch">
+          <header class="card-h"><h2>기업 목록</h2><span class="card-m">예측확률 높은 순</span></header>
+          <div class="watch-tools">
+            <div class="seg" id="outSeg" role="group" aria-label="판정으로 걸러 보기"></div>
+            <div class="watch-row">
+              <div class="select-wrap"><select id="secSel" class="select" aria-label="업종 대분류"></select></div>
+              <label class="search">
+                <span class="sr">회사 검색</span>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg>
+                <input id="q" type="search" placeholder="회사명 또는 종목코드" autocomplete="off">
+              </label>
+            </div>
+          </div>
+          <div class="watch-scroll" id="listScroll">
+            <table class="list" id="list">
+              <thead><tr>
+                <th scope="col" class="num">순위</th>
+                <th scope="col">기업</th>
+                <th scope="col">예측확률</th>
+                <th scope="col">판정</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="card-f" id="listFoot"></p>
+        </section>
+      </div>
+
+      <section class="card sel-bar" id="selBar" aria-live="polite"></section>
+
+      <div class="grid">
+        <section class="card span-4">
+          <header class="card-h"><h2>기업 정보</h2></header>
+          <div id="info"></div>
+        </section>
+        <section class="card span-4">
+          <header class="card-h"><h2>모형에 들어간 값</h2><span class="card-m" id="valsMeta"></span></header>
+          <div class="minis" id="vals"></div>
+        </section>
+        <section class="card span-4">
+          <header class="card-h"><h2>확률을 움직인 변수</h2><span class="card-m" id="wfMeta">로그오즈</span></header>
+          <div id="wf" class="chart"></div>
+          <p class="card-f" id="wfFoot"></p>
+        </section>
+        <section class="card span-6">
+          <header class="card-h"><h2>학습 데이터에서의 위치</h2><span class="card-m">백분위</span></header>
+          <div id="tracks"></div>
+        </section>
+        <section class="card span-6">
+          <header class="card-h"><h2>재무 요약</h2><span class="card-m">억원, 별도재무제표</span></header>
+          <div id="fin"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============================== 2027년 관리종목 예측 -->
+    <section id="tab-forecast" class="tab" role="tabpanel" aria-labelledby="t-forecast">
+      <section class="card fsearch" role="search">
+        <label class="fs-label" for="fq">기업 이름으로 찾기</label>
+        <div class="fs-box">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg>
+          <input id="fq" type="search" placeholder="기업 이름 또는 종목코드 (예: 하이딥)" autocomplete="off" spellcheck="false" aria-describedby="fqHelp" aria-controls="fsResults">
+        </div>
+        <p class="fs-help" id="fqHelp"></p>
+        <div class="fs-results" id="fsResults" aria-live="polite"></div>
+      </section>
+
+      <div class="kpis" id="fKpis"></div>
+
+      <div class="fmodel-bar">
+        <p class="fmodel-h">모형별 결과</p>
+        <div class="seg" id="fModelSeg" role="group" aria-label="모형 선택"></div>
+      </div>
+
+      <div class="grid fmodel-grid">
+        <section class="card span-7">
+          <header class="card-h"><h2>예측확률 분포</h2><span class="card-m" id="fHistMeta"></span></header>
+          <div class="legend" id="fHistLegend"></div>
+          <div id="fHist" class="chart"></div>
+          <p class="card-f" id="fHistFoot"></p>
+        </section>
+        <section class="card span-5 watch">
+          <header class="card-h"><h2>기업 목록</h2><span class="card-m" id="fListMeta">예측확률 높은 순</span></header>
+          <div class="watch-tools">
+            <div class="seg" id="fFiltSeg" role="group" aria-label="경보로 걸러 보기"></div>
+          </div>
+          <div class="watch-scroll" id="fListScroll">
+            <table class="list" id="fList">
+              <thead><tr>
+                <th scope="col" class="num">순위</th>
+                <th scope="col">기업</th>
+                <th scope="col">예측확률</th>
+                <th scope="col">경보</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="card-f" id="fListFoot"></p>
+        </section>
+      </div>
+
+      <section class="card sel-bar" id="fSelBar" aria-live="polite"></section>
+
+      <div class="grid">
+        <section class="card span-4">
+          <header class="card-h"><h2>기업 정보</h2></header>
+          <div id="fInfo"></div>
+        </section>
+        <section class="card span-4">
+          <header class="card-h"><h2>모형에 들어간 값</h2><span class="card-m">최근 4개 분기</span></header>
+          <div class="minis" id="fVals"></div>
+        </section>
+        <section class="card span-4">
+          <header class="card-h"><h2>확률을 움직인 변수</h2><span class="card-m">로지스틱 회귀 · 로그오즈</span></header>
+          <div id="fWf" class="chart"></div>
+          <p class="card-f" id="fWfFoot"></p>
+        </section>
+        <section class="card span-6">
+          <header class="card-h"><h2>세 모형 비교</h2><span class="card-m" id="fCmpMeta"></span></header>
+          <div id="fCmp"></div>
+          <p class="card-f" id="fCmpFoot"></p>
+        </section>
+        <section class="card span-6">
+          <header class="card-h"><h2>재무 요약</h2><span class="card-m" id="fFinMeta">억원, 별도재무제표</span></header>
+          <div id="fFin"></div>
+        </section>
+        <section class="card span-12">
+          <header class="card-h"><h2 id="fConsTitle">세 모형 모두 경보</h2><span class="card-m">로지스틱 회귀 순위 순 · 누르면 위 상세가 바뀝니다</span></header>
+          <div class="cons-scroll">
+            <table class="list cons" id="fCons">
+              <thead><tr>
+                <th scope="col" class="num">#</th>
+                <th scope="col">기업</th>
+                <th scope="col" class="num" id="fConsH-logit"></th>
+                <th scope="col" class="num" id="fConsH-rf"></th>
+                <th scope="col" class="num" id="fConsH-xgb"></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="card-f" id="fConsFoot"></p>
+        </section>
+        <section class="card span-12">
+          <header class="card-h"><h2>한계</h2></header>
+          <ul class="notes" id="fLimits"></ul>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============================== 모형 성능 -->
+    <section id="tab-perf" class="tab" role="tabpanel" aria-labelledby="t-perf" hidden>
+      <div class="kstrip card" id="perfStrip"></div>
+      <div class="grid">
+        <section class="card span-7">
+          <header class="card-h"><h2>ROC 곡선</h2><span class="card-m" id="rocMeta"></span></header>
+          <div class="legend" id="rocLegend"></div>
+          <div id="roc" class="chart roc"></div>
+          <p class="card-f" id="rocSub"></p>
+          <details class="more" id="rocOrig"></details>
+        </section>
+        <section class="card span-5">
+          <header class="card-h"><h2>예측확률 분포 · 실제 결과별</h2><span class="card-m">로지스틱 회귀</span></header>
+          <div class="legend" id="histLegend"></div>
+          <div id="hist" class="chart"></div>
+          <p class="card-f" id="histFoot"></p>
+        </section>
+        <section class="card span-7">
+          <header class="card-h"><h2>임계값에 따른 지표 변화</h2><span class="card-m">로지스틱 회귀</span></header>
+          <div id="thrCurve" class="chart"></div>
+          <p class="card-f" id="thrFoot"></p>
+        </section>
+        <section class="card span-5">
+          <header class="card-h"><h2>모형 비교</h2><span class="card-m" id="cmpMeta"></span></header>
+          <div class="scroll"><table class="tbl grid-tbl" id="perfTable"></table></div>
+          <p class="card-f" id="perfNote"></p>
+          <details class="more"><summary>평가 지표의 의미</summary><dl class="defs" id="metricDefs"></dl></details>
+        </section>
+        <section class="card span-7">
+          <header class="card-h"><h2>로지스틱 회귀 오즈비</h2><span class="card-m" id="coefMeta"></span></header>
+          <div class="legend" id="orLegend"></div>
+          <div id="orChart" class="chart"></div>
+          <p class="card-f" id="coefSub"></p>
+          <div class="or-int" id="orInt" hidden></div>
+        </section>
+        <section class="card span-5">
+          <header class="card-h"><h2>SHAP 값</h2><span class="card-m" id="shapMeta"></span></header>
+          <div id="shapWrap"></div>
+          <p class="card-f" id="shapSub"></p>
+          <details class="more" id="shapOrig"></details>
+        </section>
+        <section class="card span-12">
+          <header class="card-h"><h2>로지스틱 회귀 계수표</h2><span class="card-m" id="coefTblMeta"></span></header>
+          <div class="scroll"><table class="tbl grid-tbl" id="coefTable"></table></div>
+          <p class="card-f" id="coefNote"></p>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============================== 변수·방법 -->
+    <section id="tab-method" class="tab" role="tabpanel" aria-labelledby="t-method" hidden>
+      <div class="grid">
+        <section class="card span-12" id="mFlow"></section>
+        <section class="card span-12" id="mPrep"></section>
+        <section class="card span-12" id="mSelect"></section>
+        <section class="card span-8" id="mCorr"></section>
+        <section class="card span-4" id="mModels"></section>
+        <section class="card span-12" id="mCands"></section>
+        <section class="card span-12" id="mNotes"></section>
+      </div>
+    </section>
+
+    <p class="foot-m" id="foot2"></p>
+  </main>
+</div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="app.js?v=6"></script>
+</body>
+</html>
