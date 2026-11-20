@@ -366,6 +366,35 @@ table { border-collapse: collapse; width: 100%; }
 .more summary { cursor: pointer; color: var(--blue-ink); font-weight: 600; width: fit-content; padding: 2px 0; }
 .more img { max-width: 100%; height: auto; margin-top: 10px; border-radius: 6px; background: #fff; border: 1px solid var(--border); }
 .more .imgs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+/* 오즈비 해석 (팀 발표 자료) */
+.or-int { position: relative; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.or-int h3 { margin-bottom: 0; }
+.or-body { overflow: hidden; }
+.or-math h3 { margin: 16px 0 0; }
+.or-more { position: absolute; top: 8px; right: 0; padding: 2px 0; background: none; border: 0; font: inherit; font-size: 0.8125rem; font-weight: 600; color: var(--blue-ink); cursor: pointer; }
+.or-more::after { content: " ▾"; }
+.or-more[aria-expanded="true"]::after { content: " ▴"; }
+.or-more:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; border-radius: 4px; }
+.or-lead { color: var(--dimmed); font-size: 0.75rem; line-height: 1.5; margin-bottom: 2px; }
+.or-tbl { width: 100%; border-collapse: collapse; }
+.or-tbl th { padding: 5px 8px; border-bottom: 1px solid var(--border); }
+.or-tbl td { padding: 5px 8px; border-top: 1px solid var(--border); line-height: 1.45; }
+.or-tbl .inv { color: var(--dimmed); }
+.or-tbl tr:first-child td { border-top: 0; }
+.or-tbl td:first-child { white-space: nowrap; font-weight: 600; }
+.or-tbl td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.or-tbl tr.mute td { color: var(--dimmed); }
+.or-math p { color: var(--text-2); line-height: 1.6; margin-top: 8px; }
+.or-math .eq { color: var(--text); background: var(--subtle); border-radius: 6px; padding: 10px 14px; margin-top: 8px; overflow-x: auto; white-space: nowrap; }
+.or-math math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math; font-size: 1.15em; }
+.or-math .eq math { font-size: 1.45em; }
+.or-math .eq.exp math { font-size: 1.7em; }  /* 지수 안 숫자가 작아 한 단계 키움 */
+.or-math p math { padding: 0 1px; }
+.or-math mtd { padding: 3px 0; math-style: normal; }
+.or-math mtd.l { text-align: right; }
+.or-math mtd.r { text-align: left; }
+.or-math .or-legend { margin-top: 4px; font-size: 0.75rem; color: var(--dimmed); }
+@media (max-width: 640px) { .or-tbl td:first-child { white-space: normal; } }
 .defs { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin-top: 8px; }
 .defs dt { font-weight: 600; white-space: nowrap; }
 .defs dd { color: var(--text-2); }

@@ -860,6 +860,74 @@
     $("#coefSub").innerHTML = `학습 데이터 ${fit.n}건, 최종 선정 변수 ${rows.length}개. 연속형 변수는 표준화(StandardScaler)해 넣었습니다. LLR p-value ${sci(fit.llr_p)}.`;
   }
 
+  // 팀 발표 자료의 오즈비 해석 (팀 계수표 기준이라 팀 값과 대조된 패널에서만 보인다)
+  function renderOrInt() {
+    const box = $("#orInt"), I = D.team.or_interpretation, V = curV();
+    if (!box || !I) return;
+    box.hidden = !V.verified;
+    if (box.hidden || box.dataset.done) return;
+    const by = Object.fromEntries(D.team.coefs.rows.map((r) => [r.var, r]));
+    // 수식은 브라우저 내장 MathML로 그린다 (외부 파일 없이 분수·첨자 표시)
+    const M = (inner) => `<math displaystyle="true">${inner}</math>`;
+    const mo = (v) => `<mo>${v}</mo>`, mn = (v) => `<mn>${v}</mn>`, num = (v) => Math.abs(v).toFixed(4);
+    const frac = (a, b) => `<mfrac><mrow>${a}</mrow><mrow>${b}</mrow></mfrac>`;
+    const pOdds = frac("<mi>p</mi>", `${mn(1)}${mo("−")}<mi>p</mi>`);
+    const X = (k) => I.symbols[k].match(/X\d/g).map((s) => `<msub><mi>X</mi>${mn(s[1])}</msub>`).join("");
+    const keys = Object.keys(I.symbols), c0 = by.const.coef;
+    const cst = `<mrow>${c0 < 0 ? mo("−") : ""}${mn(num(c0))}</mrow>`;  // mrow로 감싸 음수 부호를 앞붙이 부호로
+    const lin = (k) => `${mo(by[k].coef < 0 ? "−" : "+")}${mn(num(by[k].coef))}${X(k)}`;
+    const ex = (k) => `<msup><mi>e</mi><mrow>${by[k].coef < 0 ? mo("−") : ""}${mn(num(by[k].coef))}${X(k)}</mrow></msup>`;
+    const ghost = `<mphantom>${mo("=")}</mphantom>`;
+    const rows2 = (lhs, a, b) => M(`<mtable><mtr><mtd class="l">${lhs}</mtd><mtd class="r">${mo("=")}${a}</mtd></mtr><mtr><mtd></mtd><mtd class="r">${ghost}${b}</mtd></mtr></mtable>`);
+    const logEq = rows2(`<mi>log</mi><mrow>${mo("(")}${pOdds}${mo(")")}</mrow>`, cst + keys.slice(0, 2).map(lin).join(""), keys.slice(2).map(lin).join(""));
+    const expEq = rows2(pOdds, [`<msup><mi>e</mi><mrow>${cst}</mrow></msup>`, ...keys.slice(0, 2).map(ex)].join(mo("×")), mo("×") + keys.slice(2).map(ex).join(mo("×")));
+    const legend = keys.filter((k) => !/X\dX/.test(I.symbols[k])).map((k) => `${M(X(k))} ${esc(vLabel(k))}`).join(" · ");
+    const fill = (s) => esc(s).replace("{p}", M("<mi>p</mi>"))
+      .replace("{ex}", M(`<mi>Odds</mi>${mo("=")}${frac(mn("0.2"), mn("0.8"))}${mo("=")}${mn("0.25")}`))
+      .replace("{eb}", M(`<msup><mi>e</mi><mi>β</mi></msup>`));
+    box.innerHTML = `<div class="or-body" id="orIntBody"><h3>오즈비 해석</h3><p class="or-lead">${esc(I.lead)}</p>
+      <table class="tbl or-tbl"><thead><tr><th scope="col">변수</th><th scope="col" class="num">오즈비</th><th scope="col">해석</th></tr></thead><tbody>` +
+      I.rows.map((t) => `<tr${t.muted ? ' class="mute"' : ""}><td>${esc(vLabel(t.var))}</td><td class="num">${f(by[t.var].or)}</td><td>${esc(t.text)}${t.inv ? `<span class="inv"> · ${esc(t.inv)}</span>` : ""}</td></tr>`).join("") +
+      `</tbody></table>
+      <div class="or-math"><h3>오즈와 모형식</h3>
+        <p>${fill(I.odds.def)}</p><div class="eq">${M(`<mi>Odds</mi>${mo("=")}${pOdds}`)}</div><p>${fill(I.odds.example)}</p>
+        <p>로지스틱 회귀 모형식</p><div class="eq">${logEq}</div><p class="or-legend">${legend}</p>
+        <p>${fill(I.odds.exp_note)}</p><div class="eq exp">${expEq}</div>
+      </div></div><button type="button" class="or-more" aria-controls="orIntBody" aria-expanded="false" hidden>더보기</button>`;
+    box.querySelector(".or-more").addEventListener("click", () => { orIntOpen = !orIntOpen; layoutOrInt(); });
+    $("#shapOrig").addEventListener("toggle", layoutOrInt);
+    if (document.fonts) document.fonts.ready.then(layoutOrInt);
+    box.dataset.done = "1";
+  }
+
+  // 옆 SHAP 카드 높이까지 남는 칸에 들어가는 줄까지만 보이고, 나머지는 '더보기'로 연다.
+  // 두 카드가 위아래로 쌓이는 좁은 화면에서는 표까지만 보인다.
+  let orIntOpen = false;
+  function layoutOrInt() {
+    const box = $("#orInt");
+    if (!box || box.hidden || !box.offsetParent || !box.dataset.done) return;
+    const body = $("#orIntBody"), btn = box.querySelector(".or-more");
+    body.style.maxHeight = ""; btn.hidden = false;
+    btn.textContent = orIntOpen ? "접기" : "더보기"; btn.setAttribute("aria-expanded", String(orIntOpen));
+    if (orIntOpen) return;
+    const card = box.closest(".card"), shap = $("#shapWrap").closest(".card");
+    const padB = (el) => parseFloat(getComputedStyle(el).paddingBottom) || 0;
+    const top = body.getBoundingClientRect().top, full = body.scrollHeight;
+    const marks = $$("h3, .or-lead, tbody tr, .or-math > *", body).map((el) => el.getBoundingClientRect().bottom - top);
+    let limit;  // 버튼은 제목 줄 오른쪽에 떠 있어 높이를 차지하지 않는다
+    if (Math.abs(card.getBoundingClientRect().top - shap.getBoundingClientRect().top) < 2) {
+      const last = [...shap.children].filter((el) => el.getBoundingClientRect().height > 0).pop();
+      const shapEnd = last.getBoundingClientRect().bottom + padB(shap);
+      if (top + full + padB(card) <= shapEnd + 1) { btn.hidden = true; return; }
+      limit = shapEnd - padB(card) - top;
+    } else {
+      limit = body.querySelector("table").getBoundingClientRect().bottom - top;
+    }
+    const cut = Math.max(marks[3] ?? 0, ...marks.filter((m) => m <= limit + 0.5));
+    if (cut >= full - 1) { btn.hidden = true; return; }
+    body.style.maxHeight = `${Math.floor(cut)}px`;
+  }
+
   function renderCoefTable() {
     const V = curV(), T = D.team;
     $("#coefTblMeta").textContent = `학습 ${V.fit.n}건`;
@@ -902,8 +970,8 @@
   }
 
   function renderPerfAll() {
-    renderPerfControls(); renderPerfStrip(); renderCompare(); renderCoefTable(); renderBanner();
-    renderRoc(); renderHist(); renderThrCurve(); renderForest(); renderShap();
+    renderPerfControls(); renderPerfStrip(); renderCompare(); renderCoefTable(); renderOrInt(); renderBanner();
+    renderRoc(); renderHist(); renderThrCurve(); renderForest(); renderShap(); layoutOrInt();
     const V = curV();
     $("#rocOrig").innerHTML = V.verified && D.figures.roc && V.key === D.version_key ? `<summary>팀 원본 그림 보기</summary><img src="${D.figures.roc}" alt="팀 노션의 ROC curve (test 2024) 그림" loading="lazy">` : "";
   }
@@ -1067,7 +1135,7 @@
   function redraw() {
     if (state.tab === "risk") { renderStrip(); renderWaterfall(); }
     if (state.tab === "forecast" && F) { renderFHist(); renderFWaterfall(); }
-    if (state.tab === "perf") { renderRoc(); renderHist(); renderThrCurve(); renderForest(); renderShap(); }
+    if (state.tab === "perf") { renderRoc(); renderHist(); renderThrCurve(); renderForest(); renderShap(); layoutOrInt(); }
     if (state.tab === "method") renderHeat();
   }
   const refreshRisk = () => { renderRiskControls(); renderList(); renderStrip(); };
